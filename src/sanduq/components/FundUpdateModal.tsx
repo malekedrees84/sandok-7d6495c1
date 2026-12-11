@@ -3,6 +3,8 @@ import { X, Copy, Check, Send, Vault, TrendingUp, TrendingDown, Wallet } from 'l
 import { TreasuryTransaction, TREASURY_HOLDERS } from '../types';
 import { formatCurrency } from '../utils';
 import { format } from 'date-fns';
+import { TreasuryReconciliationNotice } from './TreasuryReconciliationNotice';
+import { reconcileTreasury } from '../treasuryReconciliation';
 
 interface FundUpdateModalProps {
   isOpen: boolean;
@@ -24,6 +26,7 @@ export const FundUpdateModal: React.FC<FundUpdateModalProps> = ({ isOpen, onClos
   }));
   const totalTreasury = balances.reduce((sum, b) => sum + b.balance, 0);
   const net = totalPayments - totalExpenses;
+  const reconciliation = reconcileTreasury(totalTreasury, net);
 
   const message = [
     '📊 آخر تحديث من الصندوق',
@@ -36,6 +39,9 @@ export const FundUpdateModal: React.FC<FundUpdateModalProps> = ({ isOpen, onClos
     '🏦 أرصدة الخزائن:',
     ...balances.map(b => `• خزينة ${b.name}: ${formatCurrency(b.balance)}`),
     `📦 مجموع النقد في الخزائن: ${formatCurrency(totalTreasury)}`,
+    reconciliation.matches
+      ? '✅ مجموع الخزائن مطابق لصافي الصندوق'
+      : `⚠️ فرق المطابقة: ${formatCurrency(Math.abs(reconciliation.difference))} ${reconciliation.difference > 0 ? 'زيادة في الخزائن' : 'نقص في الخزائن'} — يحتاج مراجعة، دون تعديل تلقائي للأرصدة.`,
   ].join('\n');
 
   const handleCopy = async () => {
@@ -68,6 +74,7 @@ export const FundUpdateModal: React.FC<FundUpdateModalProps> = ({ isOpen, onClos
         </div>
 
         <div className="p-4 space-y-3 overflow-y-auto">
+          <TreasuryReconciliationNotice totalTreasury={totalTreasury} netFund={net} />
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl p-2.5 bg-secondary/50 border border-border">
               <TrendingUp size={14} className="mx-auto text-[hsl(var(--success))]" />

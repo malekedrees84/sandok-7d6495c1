@@ -1141,7 +1141,7 @@ export default function SanduqApp() {
       <LoginModal isOpen={isLoginModalOpen} onClose={() => setIsLoginModalOpen(false)} onLogin={handleUserLogin} />
       <EditMemberModal isOpen={isEditMemberModalOpen} onClose={() => setIsEditMemberModalOpen(false)} member={editingMember} onUpdate={handleUpdateMember} allMembers={members} />
       <RemindersModal isOpen={isRemindersModalOpen} onClose={() => setIsRemindersModalOpen(false)} members={members} onMarkAsSent={handleMarkReminderSent} />
-      <TreasuryModal isOpen={isTreasuryOpen} onClose={() => setIsTreasuryOpen(false)} transactions={treasuryTx} onAddTransaction={handleAddTreasuryTx} onDeleteTransaction={handleDeleteTreasuryTx} canEdit={canEdit} />
+      <TreasuryModal isOpen={isTreasuryOpen} onClose={() => setIsTreasuryOpen(false)} transactions={treasuryTx} onAddTransaction={handleAddTreasuryTx} onDeleteTransaction={handleDeleteTreasuryTx} canEdit={canEdit} netFund={netBalance} />
       <FundUpdateModal isOpen={isFundUpdateOpen} onClose={() => setIsFundUpdateOpen(false)} totalPayments={totalIncome} totalExpenses={totalExpenses_val} treasuryTx={treasuryTx} />
       <FamilyAssignmentModal isOpen={isFamilyAssignOpen} onClose={() => setIsFamilyAssignOpen(false)} members={members} onAssign={handleFamilyAssign} />
 

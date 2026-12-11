@@ -4,6 +4,7 @@ import { formatCurrency } from '../utils';
 import { X, Vault, Plus, ArrowRightLeft, TrendingUp, TrendingDown, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { ar } from 'date-fns/locale';
+import { TreasuryReconciliationNotice } from './TreasuryReconciliationNotice';
 
 interface TreasuryModalProps {
   isOpen: boolean;
@@ -12,9 +13,10 @@ interface TreasuryModalProps {
   onAddTransaction: (tx: Omit<TreasuryTransaction, 'id'>) => void;
   onDeleteTransaction: (id: string) => void;
   canEdit: boolean;
+  netFund: number;
 }
 
-export const TreasuryModal: React.FC<TreasuryModalProps> = ({ isOpen, onClose, transactions, onAddTransaction, onDeleteTransaction, canEdit }) => {
+export const TreasuryModal: React.FC<TreasuryModalProps> = ({ isOpen, onClose, transactions, onAddTransaction, onDeleteTransaction, canEdit, netFund }) => {
   const [showForm, setShowForm] = useState(false);
   const [type, setType] = useState<'deposit' | 'withdraw' | 'transfer'>('deposit');
   const [holder, setHolder] = useState<string>(TREASURY_HOLDERS[0]);
@@ -128,6 +130,10 @@ export const TreasuryModal: React.FC<TreasuryModalProps> = ({ isOpen, onClose, t
               <p className="text-lg font-black mt-1">{formatCurrency(calcBalance(name))}</p>
             </div>
           ))}
+        </div>
+
+        <div className="px-4 pb-3">
+          <TreasuryReconciliationNotice totalTreasury={totalBalance} netFund={netFund} />
         </div>
 
         {/* Actions */}
