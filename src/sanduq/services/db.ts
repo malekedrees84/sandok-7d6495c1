@@ -57,6 +57,12 @@ const toAnnouncement = (row: any): Announcement => ({
 
 export const db = {
   // MEMBERS
+  async lookupMemberSubscription(phone: string): Promise<Pick<Member, 'name' | 'paidUntil'> | null> {
+    const { data, error } = await supabase.rpc('lookup_member_subscription', { phone_input: phone });
+    if (error) { console.error('lookupMemberSubscription error:', error); throw error; }
+    const row = data?.[0];
+    return row ? { name: row.member_name, paidUntil: row.paid_until } : null;
+  },
   async getMembers(): Promise<Member[]> {
     const { data, error } = await supabase.from('members').select('*').order('created_at', { ascending: true });
     if (error) { console.error('getMembers error:', error); return []; }

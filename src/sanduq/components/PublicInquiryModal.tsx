@@ -2,35 +2,41 @@ import React, { useState } from 'react';
 import { Member, MONTHLY_FEE } from '../types';
 import { parseMonthStr, formatDisplayDate } from '../utils';
 import { differenceInMonths } from 'date-fns';
-import { X, Search, CheckCircle, AlertTriangle, User, Calendar } from 'lucide-react';
+import { X, Search, CheckCircle, AlertTriangle, User, Calendar, Loader2 } from 'lucide-react';
+
+type SubscriptionResult = Pick<Member, 'name' | 'paidUntil'>;
 
 interface PublicInquiryModalProps {
   isOpen: boolean;
   onClose: () => void;
-  members: Member[];
+  onLookup: (phone: string) => Promise<SubscriptionResult | null>;
   onCheck: (phone: string) => void;
 }
 
-export const PublicInquiryModal: React.FC<PublicInquiryModalProps> = ({ isOpen, onClose, members, onCheck }) => {
+export const PublicInquiryModal: React.FC<PublicInquiryModalProps> = ({ isOpen, onClose, onLookup, onCheck }) => {
   const [phone, setPhone] = useState('');
-  const [result, setResult] = useState<Member | null>(null);
+  const [result, setResult] = useState<SubscriptionResult | null>(null);
   const [status, setStatus] = useState<{ monthsDue: number, amountDue: number, isPaid: boolean } | null>(null);
   const [error, setError] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSearch = (e: React.FormEvent) => {
+  const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSearching) return;
     setError(''); setResult(null); setStatus(null);
     const cleanPhone = phone.trim().replace(/\D/g, '');
-    if (cleanPhone.length < 9) { setError('الرجاء إدخال رقم هاتف صحيح'); return; }
+    if (cleanPhone.length < 9 || cleanPhone.length > 15) { setError('الرجاء إدخال رقم هاتف صحيح'); return; }
 
-    const member = members.find(m => {
-      const mPhone = (m.phone || '').replace(/\D/g, '');
-      return mPhone.includes(cleanPhone) || cleanPhone.includes(mPhone);
-    });
+    setIsSearching(true);
+    try {
+      const member = await onLookup(phone);
+      if (!member) {
+        setError('لم يتم العثور على عضو بهذا الرقم. تأكد من الرقم أو راجع المشرف.');
+        return;
+      }
 
-    if (member) {
       const today = new Date();
       const currentMonthStart = new Date(today.getFullYear(), today.getMonth(), 1);
       const paidUntilDate = parseMonthStr(member.paidUntil);
@@ -40,19 +46,21 @@ export const PublicInquiryModal: React.FC<PublicInquiryModalProps> = ({ isOpen, 
       const amountDue = isPaid ? 0 : monthsDue * MONTHLY_FEE;
       setResult(member);
       setStatus({ monthsDue: Math.max(0, monthsDue), amountDue, isPaid });
-      onCheck(phone);
-    } else {
-      setError('لم يتم العثور على عضو بهذا الرقم. تأكد من الرقم أو راجع المشرف.');
+      void onCheck(phone);
+    } catch {
+      setError('تعذر فحص الاشتراك حالياً. تحقق من الاتصال وحاول مرة أخرى.');
+    } finally {
+      setIsSearching(false);
     }
   };
 
-  const handleClose = () => { setPhone(''); setResult(null); setError(''); onClose(); };
+  const handleClose = () => { setPhone(''); setResult(null); setStatus(null); setError(''); setIsSearching(false); onClose(); };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-60 backdrop-blur-sm p-4">
       <div className="bg-card rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-fade-in-up">
         <div className="bg-gradient-to-r from-blue-600 to-blue-500 p-6 text-white text-center relative">
-          <button onClick={handleClose} className="absolute top-4 right-4 bg-white/20 p-1 rounded-full hover:bg-white/30 transition"><X size={20} /></button>
+          <button onClick={handleClose} aria-label="إغلاق" className="absolute top-4 right-4 bg-white/20 p-1 rounded-full hover:bg-white/30 transition"><X size={20} /></button>
           <h2 className="text-2xl font-bold mb-2">فحص حالة الاشتراك</h2>
           <p className="text-blue-100 text-sm">أدخل رقم هاتفك لمعرفة المبلغ المستحق</p>
         </div>
@@ -60,7 +68,9 @@ export const PublicInquiryModal: React.FC<PublicInquiryModalProps> = ({ isOpen, 
           <form onSubmit={handleSearch} className="relative mb-6">
             <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="رقم الهاتف (مثال: 050...)"
               className="w-full p-4 pl-12 border-2 border-border rounded-xl text-lg font-bold text-foreground focus:border-blue-500 focus:ring-0 outline-none transition text-center dir-ltr" autoFocus />
-            <button type="submit" className="absolute left-2 top-2 bottom-2 bg-blue-600 text-white p-2 rounded-lg hover:bg-blue-700 transition"><Search size={24} /></button>
+            <button type="submit" disabled={isSearching} aria-label="فحص الاشتراك" className="absolute left-2 top-2 bottom-2 bg-blue-600 text-white p-2 rounded-lg hover:bg-blue-700 transition disabled:opacity-60">
+              {isSearching ? <Loader2 size={24} className="animate-spin" /> : <Search size={24} />}
+            </button>
           </form>
           {error && <div className="bg-red-50 text-red-600 p-4 rounded-xl text-center font-bold text-sm mb-4 border border-red-100 flex items-center justify-center gap-2"><AlertTriangle size={18} />{error}</div>}
           {result && status && (

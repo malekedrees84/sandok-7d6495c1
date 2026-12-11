@@ -370,6 +370,13 @@ export type Database = {
         }
         Returns: boolean
       }
+      lookup_member_subscription: {
+        Args: { phone_input: string }
+        Returns: {
+          member_name: string
+          paid_until: string
+        }[]
+      }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"

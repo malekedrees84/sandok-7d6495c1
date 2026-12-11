@@ -15,6 +15,13 @@
       "when": 1792615838241,
       "tag": "0001_add_private_grant_applications",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796989674173,
+      "tag": "0002_restrict_fund_data_to_staff",
+      "breakpoints": true
     }
   ]
 }

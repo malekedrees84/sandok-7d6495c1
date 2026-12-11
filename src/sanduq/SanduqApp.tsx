@@ -141,20 +141,26 @@ export default function SanduqApp() {
     localStorage.setItem(STORAGE_KEYS.TICKER_SPEED, duration.toString());
   };
 
-  // Load ALL data from Supabase
+  // Visitors only receive public announcements; staff records load after authentication.
   const loadAllData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [m, p, e, al, vl, an, tt] = await Promise.all([
-        db.getMembers(), db.getPayments(), db.getExpenses(),
-        db.getAuditLogs(), db.getVisitorLogs(), db.getAnnouncements(), db.getTreasuryTransactions(),
-      ]);
-      setMembers(m); setPayments(p); setExpenses(e);
-      setAuditLogs(al); setVisitorLogs(vl); setAnnouncements(an); setTreasuryTx(tt);
-      if (m.length > 0) autoSnapshotIfDue();
+      if (!isLoggedIn) {
+        const an = await db.getAnnouncements();
+        setMembers([]); setPayments([]); setExpenses([]);
+        setAuditLogs([]); setVisitorLogs([]); setAnnouncements(an); setTreasuryTx([]);
+      } else {
+        const [m, p, e, al, vl, an, tt] = await Promise.all([
+          db.getMembers(), db.getPayments(), db.getExpenses(),
+          db.getAuditLogs(), db.getVisitorLogs(), db.getAnnouncements(), db.getTreasuryTransactions(),
+        ]);
+        setMembers(m); setPayments(p); setExpenses(e);
+        setAuditLogs(al); setVisitorLogs(vl); setAnnouncements(an); setTreasuryTx(tt);
+        if (m.length > 0) autoSnapshotIfDue();
+      }
     } catch (err) { console.error('Load error:', err); }
     setIsLoading(false);
-  }, []);
+  }, [isLoggedIn]);
 
   useEffect(() => { loadAllData(); }, [loadAllData]);
 
@@ -592,7 +598,7 @@ export default function SanduqApp() {
                 <button onClick={() => setIsSettingsOpen(true)} className="h-8 w-8 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-lg transition hidden sm:flex items-center justify-center"><Settings size={15} /></button>
               </>
             )}
-            <button onClick={() => isLoggedIn ? handleUserLogout() : setIsLoginModalOpen(true)} className={`h-8 px-2.5 sm:px-3 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${isLoggedIn ? 'text-destructive bg-destructive/10 hover:bg-destructive/15' : 'text-muted-foreground bg-secondary hover:bg-accent'}`}>
+            <button aria-label={isLoggedIn ? 'خروج' : 'دخول'} onClick={() => isLoggedIn ? handleUserLogout() : setIsLoginModalOpen(true)} className={`h-8 px-2.5 sm:px-3 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${isLoggedIn ? 'text-destructive bg-destructive/10 hover:bg-destructive/15' : 'text-muted-foreground bg-secondary hover:bg-accent'}`}>
               {isLoggedIn ? <><Unlock size={13} /><span className="hidden xs:inline">خروج</span></> : <><Lock size={13} /><span className="hidden xs:inline">دخول</span></>}
             </button>
             {isAdmin && (
@@ -1114,7 +1120,7 @@ export default function SanduqApp() {
       {/* MODALS */}
       <GrantApplicationModal isOpen={isGrantOpen} onClose={() => setIsGrantOpen(false)} />
       {isAdmin && <GrantReviewModal isOpen={isGrantReviewOpen} onClose={() => setIsGrantReviewOpen(false)} />}
-      <PublicInquiryModal isOpen={isPublicInquiryOpen} onClose={() => setIsPublicInquiryOpen(false)} members={members} onCheck={handlePublicCheck} />
+      <PublicInquiryModal isOpen={isPublicInquiryOpen} onClose={() => setIsPublicInquiryOpen(false)} onLookup={db.lookupMemberSubscription} onCheck={handlePublicCheck} />
       <PaymentsLogModal isOpen={isPaymentsLogOpen} onClose={() => setIsPaymentsLogOpen(false)} members={members} payments={payments} />
       <AuditLogsModal isOpen={isAuditLogsOpen} onClose={() => setIsAuditLogsOpen(false)} logs={auditLogs} />
       <ManageNewsModal isOpen={isNewsModalOpen} onClose={() => setIsNewsModalOpen(false)} announcements={announcements} onAdd={handleAddAnnouncement} onDelete={handleDeleteAnnouncement} currentDirection={tickerDirection} currentDuration={tickerDuration} onSaveSettings={handleSaveTickerSettings} />

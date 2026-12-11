@@ -38,7 +38,7 @@ export const CloudStatusBanner: React.FC = () => {
   const check = useCallback(async () => {
     setChecking(true);
     try {
-      const { error } = await supabase.from('members').select('id', { head: true, count: 'exact' }).limit(1);
+      const { error } = await supabase.from('announcements').select('id', { head: true, count: 'exact' }).limit(1);
       if (!error) {
         setState('online');
       } else {
