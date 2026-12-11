@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Users, User, DollarSign, Search, Plus, Wallet, TrendingUp, TrendingDown, Lock, Unlock, FileSpreadsheet, LayoutDashboard, Receipt, Sparkles, Settings, Share2, FileBarChart, Edit, X as XIcon, Eye, ShieldCheck, UserCheck, Bell, Printer, Camera, Menu, X, ChevronDown, ChevronRight, Vault, Pencil, Check, Send } from 'lucide-react';
 import { Member, PaymentTransaction, Expense, MONTHLY_FEE, START_DATE, AuditLog, VisitorLog, Announcement, TreasuryTransaction } from './types';
 import { StatCard } from './components/StatCard';
@@ -28,6 +28,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { format, addMonths } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { db } from './services/db';
+import { useFundDataSync } from './services/fundDataSync';
 import { autoSnapshotIfDue } from './services/localSnapshots';
 import { supabase } from '@/integrations/supabase/client';
 import { getStaffRole } from './services/auth';
@@ -47,7 +48,6 @@ export default function SanduqApp() {
   const [visitorLogs, setVisitorLogs] = useState<VisitorLog[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [treasuryTx, setTreasuryTx] = useState<TreasuryTransaction[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [saveNotice, setSaveNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -141,28 +141,25 @@ export default function SanduqApp() {
     localStorage.setItem(STORAGE_KEYS.TICKER_SPEED, duration.toString());
   };
 
-  // Visitors only receive public announcements; staff records load after authentication.
-  const loadAllData = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      if (!isLoggedIn) {
-        const an = await db.getAnnouncements();
-        setMembers([]); setPayments([]); setExpenses([]);
-        setAuditLogs([]); setVisitorLogs([]); setAnnouncements(an); setTreasuryTx([]);
-      } else {
-        const [m, p, e, al, vl, an, tt] = await Promise.all([
-          db.getMembers(), db.getPayments(), db.getExpenses(),
-          db.getAuditLogs(), db.getVisitorLogs(), db.getAnnouncements(), db.getTreasuryTransactions(),
-        ]);
-        setMembers(m); setPayments(p); setExpenses(e);
-        setAuditLogs(al); setVisitorLogs(vl); setAnnouncements(an); setTreasuryTx(tt);
-        if (m.length > 0) autoSnapshotIfDue();
-      }
-    } catch (err) { console.error('Load error:', err); }
-    setIsLoading(false);
-  }, [isLoggedIn]);
+  const dataSync = useFundDataSync(userRole);
+  const loadAllData = async () => { await dataSync.refetch(); };
 
-  useEffect(() => { loadAllData(); }, [loadAllData]);
+  // Clear the old privilege scope; never display staff data after logout.
+  useEffect(() => {
+    setMembers([]); setPayments([]); setExpenses([]);
+    setAuditLogs([]); setVisitorLogs([]); setTreasuryTx([]); setAnnouncements([]);
+  }, [userRole]);
+
+  useEffect(() => {
+    const data = dataSync.data;
+    if (!data || data.role !== userRole) return;
+    setMembers(data.members); setPayments(data.payments); setExpenses(data.expenses);
+    setAuditLogs(data.auditLogs); setVisitorLogs(data.visitorLogs);
+    setAnnouncements(data.announcements); setTreasuryTx(data.treasuryTx);
+    if (userRole === 'admin' && data.members.length > 0) {
+      void autoSnapshotIfDue().catch(err => console.error('Local snapshot error:', err));
+    }
+  }, [dataSync.data, dataSync.dataUpdatedAt, userRole]);
 
   // Helper: run async DB op with saving indicator
   const withSaving = async (fn: () => Promise<void>) => {
@@ -620,6 +617,20 @@ export default function SanduqApp() {
 
       <CloudStatusBanner />
 
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3" data-testid="data-sync-status" role={dataSync.isError ? 'alert' : 'status'}>
+        <div className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 text-xs ${dataSync.isError || !isOnline ? 'border-destructive/40 bg-destructive/10 text-destructive' : 'border-border bg-card text-foreground'}`}>
+          <div>
+            <p className="font-bold">{!isOnline || dataSync.fetchStatus === 'paused'
+              ? 'لا يوجد اتصال — لم يتم تأكيد أحدث البيانات'
+              : dataSync.isFetching ? 'جارٍ تحميل أحدث البيانات من قاعدة البيانات…'
+              : dataSync.isError ? 'تعذر تحميل أحدث البيانات — لا تعتمد على المعروض كتحديث جديد'
+              : dataSync.isSuccess ? 'تم تحميل البيانات من قاعدة البيانات بنجاح' : 'بانتظار تحميل البيانات'}</p>
+            {dataSync.dataUpdatedAt > 0 && <p className="mt-1 text-muted-foreground">آخر تحميل ناجح: {format(new Date(dataSync.dataUpdatedAt), 'dd/MM/yyyy HH:mm:ss')}{dataSync.isError || !isOnline ? ' — قد تكون البيانات المعروضة قديمة' : ''}</p>}
+          </div>
+          <Button size="sm" variant="outline" disabled={dataSync.isFetching || !isOnline} onClick={() => void loadAllData()}>تحديث البيانات الآن</Button>
+        </div>
+      </div>
+
       {/* Save notification toast */}
       {saveNotice && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[calc(100%-2rem)] max-w-md animate-fade-in" role="alert">
@@ -645,7 +656,7 @@ export default function SanduqApp() {
 
 
 
-      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
+      <main hidden={!dataSync.data || dataSync.data.role !== userRole} className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={() => setIsGrantOpen(true)}><FileSpreadsheet /> طلب منحة</Button>
           {isAdmin && <Button size="sm" variant="outline" onClick={() => setIsGrantReviewOpen(true)}><ShieldCheck /> مراجعة طلبات المنح</Button>}

@@ -4,3 +4,4 @@
 - Submit public grant applications through a validated, throttled Edge Function; keep attachments private and restrict application reads, review changes, and signed attachment access to authenticated admins because applications contain sensitive personal documents.
 - Grant decisions only update review status and notes, never fund expenses or treasury balances, because approval is not a disbursement.
 - Use the shared treasury reconciliation helper in treasury views and fund messages, comparing at currency precision; show discrepancies without automatic balance adjustments to preserve recorded cash.
+- Load fund data through the role-scoped TanStack Query sync hook on entry, focus, page restoration and reconnect; propagate read failures and confirm refreshes only after every permitted read succeeds, so outages cannot masquerade as empty data.

@@ -65,7 +65,7 @@ export const db = {
   },
   async getMembers(): Promise<Member[]> {
     const { data, error } = await supabase.from('members').select('*').order('created_at', { ascending: true });
-    if (error) { console.error('getMembers error:', error); return []; }
+    if (error) { console.error('getMembers error:', error); throw error; }
     return (data || []).map(toMember);
   },
   async upsertMember(m: Member) {
@@ -90,7 +90,7 @@ export const db = {
   // PAYMENTS
   async getPayments(): Promise<PaymentTransaction[]> {
     const { data, error } = await supabase.from('payments').select('*').order('created_at', { ascending: false });
-    if (error) { console.error('getPayments error:', error); return []; }
+    if (error) { console.error('getPayments error:', error); throw error; }
     return (data || []).map(toPayment);
   },
   async insertPayment(p: PaymentTransaction) {
@@ -113,7 +113,7 @@ export const db = {
   // EXPENSES
   async getExpenses(): Promise<Expense[]> {
     const { data, error } = await supabase.from('expenses').select('*').order('created_at', { ascending: false });
-    if (error) { console.error('getExpenses error:', error); return []; }
+    if (error) { console.error('getExpenses error:', error); throw error; }
     return (data || []).map(toExpense);
   },
   async insertExpense(e: Omit<Expense, 'id'> & { id: string }) {
@@ -142,7 +142,7 @@ export const db = {
   // AUDIT LOGS
   async getAuditLogs(): Promise<AuditLog[]> {
     const { data, error } = await supabase.from('audit_logs').select('*').order('created_at', { ascending: false });
-    if (error) { console.error('getAuditLogs error:', error); return []; }
+    if (error) { console.error('getAuditLogs error:', error); throw error; }
     return (data || []).map(toAuditLog);
   },
   async insertAuditLog(log: AuditLog) {
@@ -159,7 +159,7 @@ export const db = {
   // VISITOR LOGS
   async getVisitorLogs(): Promise<VisitorLog[]> {
     const { data, error } = await supabase.from('visitor_logs').select('*').order('created_at', { ascending: false });
-    if (error) { console.error('getVisitorLogs error:', error); return []; }
+    if (error) { console.error('getVisitorLogs error:', error); throw error; }
     return (data || []).map(toVisitorLog);
   },
   async insertVisitorLog(log: VisitorLog) {
@@ -176,7 +176,7 @@ export const db = {
   // ANNOUNCEMENTS
   async getAnnouncements(): Promise<Announcement[]> {
     const { data, error } = await supabase.from('announcements').select('*').order('created_at', { ascending: false });
-    if (error) { console.error('getAnnouncements error:', error); return []; }
+    if (error) { console.error('getAnnouncements error:', error); throw error; }
     return (data || []).map(toAnnouncement);
   },
   async insertAnnouncement(a: Announcement) {
@@ -197,7 +197,7 @@ export const db = {
   // TREASURY
   async getTreasuryTransactions(): Promise<TreasuryTransaction[]> {
     const { data, error } = await supabase.from('treasury_transactions').select('*').order('created_at', { ascending: false });
-    if (error) { console.error('getTreasuryTransactions error:', error); return []; }
+    if (error) { console.error('getTreasuryTransactions error:', error); throw error; }
     return (data || []).map((row: any) => ({
       id: row.id, holder: row.holder, type: row.type as 'deposit' | 'withdraw' | 'transfer',
       amount: Number(row.amount), description: row.description || '', date: row.date,
