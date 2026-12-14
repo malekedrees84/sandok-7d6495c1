@@ -142,6 +142,7 @@ export default function SanduqApp() {
   };
 
   const dataSync = useFundDataSync(userRole);
+  const isLoading = dataSync.isPending;
   const loadAllData = async () => { await dataSync.refetch(); };
 
   // Clear the old privilege scope; never display staff data after logout.
